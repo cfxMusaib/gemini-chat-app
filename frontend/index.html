@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Chat App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        .header {
+            background-color: #007bff;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .chat-wrapper {
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <div class="header">
+                <h1>Gemini Chat App</h1>
+            </div>
+            <div class="chat-wrapper">
+                <chat-app websocket-url="http://localhost:5001"></chat-app>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    
+    <!-- Socket.IO CDN -->
+    <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+    
+    <!-- Our Vue Chat Library CSS -->
+    <link rel="stylesheet" href="../vue-chat-app-lib/dist/style.css">
+    
+    <!-- Our Vue Chat Library -->
+    <script src="../vue-chat-app-lib/dist/vue-chat-app-lib.umd.js"></script>
+    
+    <script>
+        const { createApp } = Vue;
+        
+        createApp({
+            components: {
+                ChatApp: VueChatAppLib.ChatApp
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
