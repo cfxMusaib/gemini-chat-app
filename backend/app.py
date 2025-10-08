@@ -1,22 +1,60 @@
 import os
 import json
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, session
 from flask_socketio import SocketIO, emit
 from flask_cors import CORS
 import google.generativeai as genai
 import time
+import hashlib
+import secrets
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
 load_dotenv()
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'your-secret-key-here'
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', secrets.token_hex(32))
+app.config['SESSION_COOKIE_SECURE'] = True  # Set to True in production with HTTPS
+# app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'None'
 
-# Enable CORS for all routes
-CORS(app, origins=["http://127.0.0.1:5500", "http://localhost:5500", "http://127.0.0.1:*", "http://localhost:*"])
+# Enable CORS for all routes with credentials support (permissive for development)
+# CORS(app, origins=["http://localhost:5500", "http://127.0.0.1:5500", "http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:8080", "http://127.0.0.1:8080"], supports_credentials=True)
+CORS(app, origins=["*"], supports_credentials=True)
+# CORS(app, origins=["http://localhost:5501", "http://127.0.0.1:5501"], supports_credentials=True)
 
 socketio = SocketIO(app, cors_allowed_origins="*")
+
+# Simple in-memory user database (replace with real database in production)
+# Get admin credentials from environment variables
+ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
+ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', 'admin123')
+
+users_db = {
+    ADMIN_USERNAME: {
+        'password': hashlib.sha256(ADMIN_PASSWORD.encode()).hexdigest(),
+        'name': 'Administrator'
+    }
+}
+
+def hash_password(password):
+    return hashlib.sha256(password.encode()).hexdigest()
+
+def verify_password(username, password):
+    if username in users_db:
+        return users_db[username]['password'] == hash_password(password)
+    return False
+
+def is_authenticated():
+    return 'user_id' in session
+
+def require_auth(f):
+    def decorated_function(*args, **kwargs):
+        if not is_authenticated():
+            return jsonify({"error": "Authentication required"}), 401
+        return f(*args, **kwargs)
+    decorated_function.__name__ = f.__name__
+    return decorated_function
 
 # Configure Gemini API
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
@@ -31,7 +69,52 @@ else:
 def index():
     return jsonify({"message": "Gemini Chat App Backend", "status": "running"})
 
+@app.route('/login', methods=['POST'])
+def login():
+    try:
+        data = request.get_json()
+        username = data.get('username', '')
+        password = data.get('password', '')
+        
+        if not username or not password:
+            return jsonify({"error": "Username and password required"}), 400
+        
+        if verify_password(username, password):
+            session['user_id'] = username
+            session['user_name'] = users_db[username]['name']
+            return jsonify({
+                "message": "Login successful",
+                "user": {
+                    "username": username,
+                    "name": users_db[username]['name']
+                }
+            })
+        else:
+            return jsonify({"error": "Invalid credentials"}), 401
+            
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/logout', methods=['POST'])
+def logout():
+    session.clear()
+    return jsonify({"message": "Logged out successfully"})
+
+@app.route('/auth/status', methods=['GET'])
+def auth_status():
+    if is_authenticated():
+        return jsonify({
+            "authenticated": True,
+            "user": {
+                "username": session['user_id'],
+                "name": session.get('user_name', '')
+            }
+        })
+    else:
+        return jsonify({"authenticated": False})
+
 @app.route('/submitChatData', methods=['POST'])
+@require_auth
 def submit_chat_data():
     try:
         data = request.get_json()
@@ -73,6 +156,8 @@ def submit_chat_data():
 @socketio.on('connect')
 def handle_connect():
     print('Client connected')
+    # Note: WebSocket connections don't have access to Flask sessions directly
+    # Authentication will be handled at the HTTP level for chat submissions
     emit('cfx-genai', {'response': 'Connected to gemini chat server'})
 
 @socketio.on('disconnect')

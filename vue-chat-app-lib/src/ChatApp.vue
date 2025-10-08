@@ -22,6 +22,23 @@
         {{ isLoading ? 'Sending...' : 'Send' }}
       </button>
     </div>
+    
+    <!-- Debug buttons -->
+    <div class="debug-panel">
+      <h4>Debug Panel</h4>
+      <div class="debug-buttons">
+        <button @click="debugLogin" class="debug-btn">Test Login</button>
+        <button @click="debugAuthStatus" class="debug-btn">Test Auth Status</button>
+        <button @click="debugSubmitChat" class="debug-btn">Test Submit Chat</button>
+        <button @click="debugClear" class="debug-btn">Clear Debug</button>
+      </div>
+      <div v-if="debugResults.length > 0" class="debug-results">
+        <div v-for="(result, index) in debugResults" :key="index" :class="['debug-result', result.isError ? 'error' : 'success']">
+          <h5>{{ result.title }}</h5>
+          <pre>{{ JSON.stringify(result.data, null, 2) }}</pre>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -42,6 +59,7 @@ export default {
     const currentMessage = ref('')
     const isLoading = ref(false)
     const messagesContainer = ref(null)
+    const debugResults = ref([])
     let socket = null
 
     const addMessage = (content, type = 'user') => {
@@ -77,6 +95,7 @@ export default {
           headers: {
             'Content-Type': 'application/json',
           },
+          credentials: 'include',
           body: JSON.stringify({ 
             query: message,
             client_id: socket?.id || 'unknown'
@@ -126,6 +145,103 @@ export default {
       })
     }
 
+    // Debug functions
+    const addDebugResult = (title, data, isError = false) => {
+      debugResults.value.push({
+        title,
+        data,
+        isError,
+        timestamp: new Date().toLocaleTimeString()
+      })
+    }
+
+    const debugLogin = async () => {
+      try {
+        console.log('Testing login...')
+        const response = await fetch(`${props.websocketUrl.replace('ws://', 'http://').replace('https://', 'https://')}/login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            username: 'admin',
+            password: 'admin123'
+          })
+        })
+        
+        const data = await response.json()
+        console.log('Login response:', data)
+        console.log('Document cookies:', document.cookie)
+        
+        addDebugResult('Login Test', {
+          status: response.status,
+          data: data,
+          cookies: document.cookie
+        })
+        
+      } catch (error) {
+        console.error('Login error:', error)
+        addDebugResult('Login Error', { error: error.message }, true)
+      }
+    }
+
+    const debugAuthStatus = async () => {
+      try {
+        console.log('Testing auth status...')
+        const response = await fetch(`${props.websocketUrl.replace('ws://', 'http://').replace('https://', 'https://')}/auth/status`, {
+          credentials: 'include'
+        })
+        
+        const data = await response.json()
+        console.log('Auth status:', data)
+        
+        addDebugResult('Auth Status Test', {
+          status: response.status,
+          data: data,
+          cookies: document.cookie
+        })
+        
+      } catch (error) {
+        console.error('Auth status error:', error)
+        addDebugResult('Auth Status Error', { error: error.message }, true)
+      }
+    }
+
+    const debugSubmitChat = async () => {
+      try {
+        console.log('Testing submit chat...')
+        const response = await fetch(`${props.websocketUrl.replace('ws://', 'http://').replace('https://', 'https://')}/submitChatData`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            query: 'Hello debug test',
+            client_id: socket?.id || 'debug123'
+          })
+        })
+        
+        const data = await response.json()
+        console.log('Submit chat response:', data)
+        
+        addDebugResult('Submit Chat Test', {
+          status: response.status,
+          data: data,
+          cookies: document.cookie
+        })
+        
+      } catch (error) {
+        console.error('Submit chat error:', error)
+        addDebugResult('Submit Chat Error', { error: error.message }, true)
+      }
+    }
+
+    const debugClear = () => {
+      debugResults.value = []
+    }
+
     onMounted(() => {
       connectWebSocket()
     })
@@ -141,7 +257,12 @@ export default {
       currentMessage,
       isLoading,
       messagesContainer,
-      sendMessage
+      debugResults,
+      sendMessage,
+      debugLogin,
+      debugAuthStatus,
+      debugSubmitChat,
+      debugClear
     }
   }
 }
@@ -244,5 +365,75 @@ export default {
 .chat-input button:disabled {
   background-color: #6c757d;
   cursor: not-allowed;
+}
+
+/* Debug Panel Styles */
+.debug-panel {
+  background-color: #f8f9fa;
+  border-top: 1px solid #dee2e6;
+  padding: 15px;
+  font-size: 14px;
+}
+
+.debug-panel h4 {
+  margin: 0 0 10px 0;
+  color: #495057;
+  font-size: 16px;
+}
+
+.debug-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+
+.debug-btn {
+  background-color: #6c757d;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.debug-btn:hover {
+  background-color: #5a6268;
+}
+
+.debug-results {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.debug-result {
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 4px;
+  border: 1px solid #dee2e6;
+}
+
+.debug-result.success {
+  background-color: #d4edda;
+  border-color: #c3e6cb;
+}
+
+.debug-result.error {
+  background-color: #f8d7da;
+  border-color: #f5c6cb;
+}
+
+.debug-result h5 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.debug-result pre {
+  margin: 0;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 </style>

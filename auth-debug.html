@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auth Debug Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        button { padding: 10px 20px; margin: 10px; cursor: pointer; }
+        .result { background: #f5f5f5; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .error { background: #ffebee; color: #c62828; }
+        .success { background: #e8f5e8; color: #2e7d32; }
+    </style>
+</head>
+<body>
+    <h1>Authentication Debug Test</h1>
+    <p>This page tests the authentication flow from your Live Server origin.</p>
+    
+    <button onclick="testLogin()">Test Login</button>
+    <button onclick="testAuthStatus()">Test Auth Status</button>
+    <button onclick="testSubmitChat()">Test Submit Chat</button>
+    <button onclick="clearResults()">Clear Results</button>
+    
+    <div id="results"></div>
+
+    <script>
+        const API_URL = 'http://localhost:5001';
+        
+        function addResult(title, data, isError = false) {
+            const resultsDiv = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `result ${isError ? 'error' : 'success'}`;
+            resultDiv.innerHTML = `
+                <h3>${title}</h3>
+                <pre>${JSON.stringify(data, null, 2)}</pre>
+            `;
+            resultsDiv.appendChild(resultDiv);
+        }
+        
+        async function testLogin() {
+            try {
+                console.log('Testing login...');
+                const response = await fetch(`${API_URL}/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include', // This is crucial for cookies
+                    body: JSON.stringify({
+                        username: 'admin',
+                        password: 'admin123'
+                    })
+                });
+                
+                const data = await response.json();
+                console.log('Login response:', data);
+                console.log('Response headers:', response.headers);
+                console.log('Document cookies:', document.cookie);
+                
+                addResult('Login Test', {
+                    status: response.status,
+                    data: data,
+                    cookies: document.cookie
+                });
+                
+            } catch (error) {
+                console.error('Login error:', error);
+                addResult('Login Error', { error: error.message }, true);
+            }
+        }
+        
+        async function testAuthStatus() {
+            try {
+                console.log('Testing auth status...');
+                const response = await fetch(`${API_URL}/auth/status`, {
+                    credentials: 'include'
+                });
+                
+                const data = await response.json();
+                console.log('Auth status:', data);
+                
+                addResult('Auth Status Test', {
+                    status: response.status,
+                    data: data,
+                    cookies: document.cookie
+                });
+                
+            } catch (error) {
+                console.error('Auth status error:', error);
+                addResult('Auth Status Error', { error: error.message }, true);
+            }
+        }
+        
+        async function testSubmitChat() {
+            try {
+                console.log('Testing submit chat...');
+                const response = await fetch(`${API_URL}/submitChatData`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        query: 'Hello test',
+                        client_id: 'test123'
+                    })
+                });
+                
+                const data = await response.json();
+                console.log('Submit chat response:', data);
+                
+                addResult('Submit Chat Test', {
+                    status: response.status,
+                    data: data,
+                    cookies: document.cookie
+                });
+                
+            } catch (error) {
+                console.error('Submit chat error:', error);
+                addResult('Submit Chat Error', { error: error.message }, true);
+            }
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+        
+        // Auto-test on page load
+        window.onload = function() {
+            console.log('Page loaded, current origin:', window.location.origin);
+            console.log('Current cookies:', document.cookie);
+        };
+    </script>
+</body>
+</html>

@@ -32,6 +32,153 @@
         .chat-wrapper {
             padding: 20px;
         }
+        
+        /* Authentication Styles */
+        .login-section {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 400px;
+        }
+        
+        .login-form {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .login-form h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+        
+        .form-group input:disabled {
+            background-color: #f5f5f5;
+            cursor: not-allowed;
+        }
+        
+        .login-form button {
+            width: 100%;
+            padding: 12px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        
+        .login-form button:hover:not(:disabled) {
+            background-color: #0056b3;
+        }
+        
+        .login-form button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .error-message {
+            color: #dc3545;
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+        }
+        
+        .loading {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 400px;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loading p {
+            color: #666;
+            margin: 0;
+        }
+        
+        .authenticated-content {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .user-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        
+        .user-info span {
+            color: #495057;
+            font-weight: 500;
+        }
+        
+        .logout-btn {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .logout-btn:hover {
+            background-color: #c82333;
+        }
     </style>
 </head>
 <body>
@@ -41,7 +188,65 @@
                 <h1>Gemini Chat App</h1>
             </div>
             <div class="chat-wrapper">
-                <chat-app websocket-url="http://localhost:5001"></chat-app>
+                <!-- Legacy AuthWrapper - commented out -->
+                <!-- <auth-wrapper api-url="http://localhost:5001">
+                    <chat-app websocket-url="http://localhost:5001"></chat-app>
+                </auth-wrapper> -->
+                
+                <!-- Direct authentication in index.html -->
+                <div v-if="!isAuthenticated && !isLoading" class="login-section">
+                    <div class="login-form">
+                        <h2>Login to Chat</h2>
+                        <form @submit.prevent="handleLogin">
+                            <div class="form-group">
+                                <label for="username">Username:</label>
+                                <input 
+                                    id="username"
+                                    v-model="loginForm.username" 
+                                    type="text" 
+                                    required 
+                                    placeholder="Enter username"
+                                    :disabled="isLoading"
+                                />
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="password">Password:</label>
+                                <input 
+                                    id="password"
+                                    v-model="loginForm.password" 
+                                    type="password" 
+                                    required 
+                                    placeholder="Enter password"
+                                    :disabled="isLoading"
+                                />
+                            </div>
+                            
+                            <button type="submit" :disabled="isLoading || !loginForm.username || !loginForm.password">
+                                {{ isLoading ? 'Logging in...' : 'Login' }}
+                            </button>
+                            
+                            <div v-if="loginError" class="error-message">
+                                {{ loginError }}
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- Show loading spinner while checking auth status -->
+                <div v-if="isLoading" class="loading">
+                    <div class="spinner"></div>
+                    <p>Checking authentication...</p>
+                </div>
+                
+                <!-- Show chat app if authenticated -->
+                <div v-if="isAuthenticated" class="authenticated-content">
+                    <div class="user-info">
+                        <span>Welcome, {{ user.name }}!</span>
+                        <button @click="handleLogout" class="logout-btn">Logout</button>
+                    </div>
+                    <chat-app websocket-url="http://localhost:5001"></chat-app>
+                </div>
             </div>
         </div>
     </div>
@@ -59,11 +264,116 @@
     <script src="../vue-chat-app-lib/dist/vue-chat-app-lib.umd.js"></script>
     
     <script>
-        const { createApp } = Vue;
+        const { createApp, ref, onMounted } = Vue;
         
         createApp({
             components: {
-                ChatApp: VueChatAppLib.ChatApp
+                ChatApp: VueChatAppLib.ChatApp,
+                // Legacy components - kept for reference
+                LoginForm: VueChatAppLib.LoginForm,
+                AuthWrapper: VueChatAppLib.AuthWrapper
+            },
+            setup() {
+                const isAuthenticated = ref(false);
+                const isLoading = ref(true);
+                const user = ref(null);
+                const loginForm = ref({
+                    username: '',
+                    password: ''
+                });
+                const loginError = ref('');
+
+                const API_URL = 'http://localhost:5001';
+
+                const checkAuthStatus = async () => {
+                    try {
+                        const response = await fetch(`${API_URL}/auth/status`, {
+                            credentials: 'include'
+                        });
+                        const data = await response.json();
+                        
+                        if (data.authenticated) {
+                            isAuthenticated.value = true;
+                            user.value = data.user;
+                        } else {
+                            isAuthenticated.value = false;
+                            user.value = null;
+                        }
+                    } catch (error) {
+                        console.error('Auth check failed:', error);
+                        isAuthenticated.value = false;
+                        user.value = null;
+                    } finally {
+                        isLoading.value = false;
+                    }
+                };
+
+                const handleLogin = async () => {
+                    if (!loginForm.value.username || !loginForm.value.password) return;
+                    
+                    isLoading.value = true;
+                    loginError.value = '';
+                    
+                    try {
+                        const response = await fetch(`${API_URL}/login`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            credentials: 'include',
+                            body: JSON.stringify({
+                                username: loginForm.value.username,
+                                password: loginForm.value.password
+                            })
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (response.ok) {
+                            isAuthenticated.value = true;
+                            user.value = data.user;
+                        } else {
+                            loginError.value = data.error || 'Login failed';
+                        }
+                    } catch (err) {
+                        loginError.value = 'Network error. Please try again.';
+                        console.error('Login error:', err);
+                    } finally {
+                        isLoading.value = false;
+                    }
+                };
+
+                const handleLogout = async () => {
+                    try {
+                        await fetch(`${API_URL}/logout`, {
+                            method: 'POST',
+                            credentials: 'include'
+                        });
+                        isAuthenticated.value = false;
+                        user.value = null;
+                        loginForm.value = { username: '', password: '' };
+                    } catch (error) {
+                        console.error('Logout failed:', error);
+                        // Still clear local state even if request fails
+                        isAuthenticated.value = false;
+                        user.value = null;
+                        loginForm.value = { username: '', password: '' };
+                    }
+                };
+
+                onMounted(() => {
+                    checkAuthStatus();
+                });
+
+                return {
+                    isAuthenticated,
+                    isLoading,
+                    user,
+                    loginForm,
+                    loginError,
+                    handleLogin,
+                    handleLogout
+                };
             }
         }).mount('#app');
     </script>

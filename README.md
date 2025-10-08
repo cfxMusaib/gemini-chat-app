@@ -51,8 +51,11 @@ Simply open `frontend/index.html` in your browser or serve it with a local serve
 
 ## Environment Variables
 
-You need to set up your Gemini API key in the backend `.env` file:
+You need to set up your environment variables in the backend `.env` file:
 
 ```
 GEMINI_API_KEY=your_actual_gemini_api_key_here
+SECRET_KEY=your_secret_key_for_sessions
+ADMIN_USERNAME=your_admin_username
+ADMIN_PASSWORD=your_admin_password
 ```
