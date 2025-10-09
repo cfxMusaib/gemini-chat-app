@@ -14,16 +14,18 @@ load_dotenv()
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', secrets.token_hex(32))
-app.config['SESSION_COOKIE_SECURE'] = True  # Set to True in production with HTTPS
-# app.config['SESSION_COOKIE_HTTPONLY'] = True
-app.config['SESSION_COOKIE_SAMESITE'] = 'None'
+app.config['SESSION_COOKIE_SECURE'] = True  # Required for HTTPS (ngrok)
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'None'  # Required for cross-origin with credentials
 
 # Enable CORS for all routes with credentials support (permissive for development)
-# CORS(app, origins=["http://localhost:5500", "http://127.0.0.1:5500", "http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:8080", "http://127.0.0.1:8080"], supports_credentials=True)
-CORS(app, origins=["*"], supports_credentials=True)
-# CORS(app, origins=["http://localhost:5501", "http://127.0.0.1:5501"], supports_credentials=True)
+allowed_origins = [
+    "http://localhost:5500", 
+    "http://127.0.0.1:5500"
+]
+CORS(app, origins=allowed_origins, supports_credentials=True)
 
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(app, cors_allowed_origins=allowed_origins)
 
 # Simple in-memory user database (replace with real database in production)
 # Get admin credentials from environment variables
@@ -155,10 +157,18 @@ def submit_chat_data():
 
 @socketio.on('connect')
 def handle_connect():
-    print('Client connected')
-    # Note: WebSocket connections don't have access to Flask sessions directly
-    # Authentication will be handled at the HTTP level for chat submissions
-    emit('cfx-genai', {'response': 'Connected to gemini chat server'})
+    from flask import request
+    print("Socket request cookies:", request.cookies)
+    print("Flask session data:", dict(session))
+    # WebSocket connections can access cookies with withCredentials: true
+    # Check if user is authenticated via session cookie
+    # emit('cfx-genai', {'response': 'Connected to gemini chat server websocket'})
+    if is_authenticated():
+        print(f'Authenticated user connected: {session.get("user_id")}')
+        emit('cfx-genai', {'response': 'Connected to gemini chat server websocket'})
+    else:
+        print('Unauthenticated user connected')
+        emit('cfx-genai', {'response': 'Please login to use chat'})
 
 @socketio.on('disconnect')
 def handle_disconnect():

@@ -245,7 +245,9 @@
                         <span>Welcome, {{ user.name }}!</span>
                         <button @click="handleLogout" class="logout-btn">Logout</button>
                     </div>
-                    <chat-app websocket-url="http://localhost:5001"></chat-app>
+                    <!-- <chat-app websocket-url="http://localhost:5001"></chat-app> -->
+                    <!-- <chat-app websocket-url="http://127.0.0.1:5001"></chat-app> -->
+                    <chat-app :websocket-url="API_URL"></chat-app>
                 </div>
             </div>
         </div>
@@ -282,12 +284,13 @@
                     password: ''
                 });
                 const loginError = ref('');
-
-                const API_URL = 'http://localhost:5001';
+                const API_URL = ref('http://127.0.0.1:5001');
+                // const API_URL = ref('http://localhost:5001');
+                // const API_URL = ref('https://2bdd93d67a1a.ngrok-free.app');
 
                 const checkAuthStatus = async () => {
                     try {
-                        const response = await fetch(`${API_URL}/auth/status`, {
+                        const response = await fetch(`${API_URL.value}/auth/status`, {
                             credentials: 'include'
                         });
                         const data = await response.json();
@@ -315,7 +318,7 @@
                     loginError.value = '';
                     
                     try {
-                        const response = await fetch(`${API_URL}/login`, {
+                        const response = await fetch(`${API_URL.value}/login`, {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -345,7 +348,7 @@
 
                 const handleLogout = async () => {
                     try {
-                        await fetch(`${API_URL}/logout`, {
+                        await fetch(`${API_URL.value}/logout`, {
                             method: 'POST',
                             credentials: 'include'
                         });
@@ -372,7 +375,8 @@
                     loginForm,
                     loginError,
                     handleLogin,
-                    handleLogout
+                    handleLogout,
+                    API_URL
                 };
             }
         }).mount('#app');

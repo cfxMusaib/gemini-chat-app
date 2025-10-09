@@ -113,10 +113,15 @@ export default {
     }
 
     const connectWebSocket = () => {
-      // Convert http://localhost:5001 to localhost:5001 for Socket.IO
-      const wsUrl = props.websocketUrl.replace('http://', '').replace('https://', '')
+      // Use the full URL for Socket.IO connection
+      const wsUrl = props.websocketUrl
       console.log('Connecting to WebSocket:', wsUrl)
-      socket = io(wsUrl)
+      
+      // Configure Socket.IO with authentication
+      socket = io(wsUrl, {
+        withCredentials: true,  // Send cookies with WebSocket connection
+        transports: ['websocket', 'polling']  // Allow both transports
+      })
       
       socket.on('connect', () => {
         console.log('Connected to WebSocket')
